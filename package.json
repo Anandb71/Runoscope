@@ -1,0 +1,14 @@
+{
+  "name": "runoscope-media",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright media capture pipeline for Runoscope launch assets.",
+  "type": "module",
+  "scripts": {
+    "media:install": "playwright install chromium",
+    "media:capture": "node scripts/capture-media.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0"
+  }
+}

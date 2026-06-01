@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runoscope - Black Box Recorder for AI Coding Agents</title>
+  <meta name="description" content="Runoscope records AI coding-agent runs into portable, hash-chained evidence artifacts with reports, CI gates, MCP audit trails, and signed receipts.">
+  <style>
+    :root {
+      --ink: #11110f;
+      --paper: #f7f7f2;
+      --paper-2: #eeeee6;
+      --line: #d5d5c9;
+      --muted: #626257;
+      --oxide: #bb4b1d;
+      --signal: #16805a;
+      --gold: #bd8a22;
+      --carbon: #171713;
+      --carbon-2: #23231e;
+      --white: #fffefa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(17, 17, 15, 0.04) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(17, 17, 15, 0.04) 1px, transparent 1px),
+        var(--paper);
+      background-size: 32px 32px;
+      font: 16px/1.55 Aptos, Candara, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(17, 17, 15, 0.16) 0.6px, transparent 0.6px);
+      background-size: 5px 5px;
+      opacity: 0.22;
+      mix-blend-mode: multiply;
+      z-index: 10;
+    }
+
+    a {
+      color: inherit;
+      text-decoration-color: var(--oxide);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+
+    code,
+    pre,
+    .mono {
+      font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 14px clamp(18px, 4vw, 54px);
+      color: var(--white);
+      background: rgba(17, 17, 15, 0.82);
+      border-bottom: 1px solid rgba(255, 254, 250, 0.14);
+      backdrop-filter: blur(16px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .mark {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      background: var(--white);
+      border: 2px solid var(--oxide);
+      transform: rotate(-6deg);
+      font-size: 14px;
+    }
+
+    .topbar nav {
+      display: flex;
+      gap: 18px;
+      color: rgba(255, 254, 250, 0.78);
+      font-size: 14px;
+    }
+
+    .hero {
+      min-height: 100vh;
+      display: grid;
+      align-items: end;
+      position: relative;
+      padding: 118px clamp(18px, 5vw, 76px) clamp(34px, 7vw, 86px);
+      color: var(--white);
+      background:
+        linear-gradient(90deg, rgba(17, 17, 15, 0.94), rgba(17, 17, 15, 0.78) 43%, rgba(17, 17, 15, 0.22)),
+        linear-gradient(0deg, rgba(17, 17, 15, 0.72), rgba(17, 17, 15, 0.08) 40%),
+        url("../docs/assets/screenshots/runoscope-report.png");
+      background-size: cover;
+      background-position: center top;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 22vh;
+      background: linear-gradient(180deg, transparent, var(--paper));
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      width: min(940px, 100%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 9px;
+      align-items: center;
+      padding: 7px 10px;
+      color: #181813;
+      background: var(--white);
+      border-left: 5px solid var(--oxide);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      font-size: 12px;
+      box-shadow: 10px 10px 0 rgba(187, 75, 29, 0.34);
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      letter-spacing: 0;
+      line-height: 0.98;
+    }
+
+    h1 {
+      margin: 32px 0 18px;
+      max-width: 900px;
+      font-size: clamp(56px, 9vw, 124px);
+      font-weight: 900;
+    }
+
+    .hero p {
+      max-width: 700px;
+      margin: 0 0 30px;
+      color: rgba(255, 254, 250, 0.82);
+      font-size: clamp(18px, 2vw, 24px);
+    }
+
+    .command-strip {
+      width: min(860px, 100%);
+      border: 1px solid rgba(255, 254, 250, 0.2);
+      background: rgba(0, 0, 0, 0.58);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+    }
+
+    .command-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      color: rgba(255, 254, 250, 0.7);
+      border-bottom: 1px solid rgba(255, 254, 250, 0.16);
+      font-size: 13px;
+    }
+
+    .command-strip pre {
+      margin: 0;
+      padding: 18px;
+      overflow-x: auto;
+      color: #d9fff0;
+      font-size: 14px;
+    }
+
+    .accent {
+      color: #ffc45f;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+    }
+
+    .section {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(58px, 8vw, 110px) clamp(18px, 4vw, 38px);
+    }
+
+    .section-header {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(280px, 1fr);
+      gap: clamp(24px, 5vw, 72px);
+      align-items: end;
+      margin-bottom: 30px;
+    }
+
+    .kicker {
+      color: var(--oxide);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      font-size: 12px;
+    }
+
+    h2 {
+      margin: 10px 0 0;
+      font-size: clamp(36px, 5vw, 72px);
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .proof-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--ink);
+      background: var(--white);
+      box-shadow: 12px 12px 0 var(--ink);
+    }
+
+    .proof {
+      min-height: 150px;
+      padding: 18px;
+      border-right: 1px solid var(--ink);
+    }
+
+    .proof:last-child {
+      border-right: 0;
+    }
+
+    .proof strong {
+      display: block;
+      margin-bottom: 34px;
+      font-size: 36px;
+      line-height: 1;
+      font-family: "Cascadia Code", Consolas, monospace;
+    }
+
+    .proof span {
+      color: var(--muted);
+    }
+
+    .showcase {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+      gap: clamp(22px, 5vw, 54px);
+      align-items: center;
+    }
+
+    .screenshot-shell {
+      position: relative;
+      border: 2px solid var(--ink);
+      background: var(--carbon);
+      padding: 10px;
+      box-shadow: 18px 18px 0 var(--oxide);
+      transform: rotate(-0.7deg);
+    }
+
+    .screenshot-shell img {
+      display: block;
+      width: 100%;
+      border: 1px solid rgba(255, 254, 250, 0.16);
+      background: var(--carbon-2);
+    }
+
+    .fallback-terminal {
+      min-height: 460px;
+      margin: 0;
+      padding: 22px;
+      color: #d9fff0;
+      background: var(--carbon);
+      white-space: pre-wrap;
+    }
+
+    .feature-list {
+      display: grid;
+      gap: 14px;
+    }
+
+    .feature {
+      border-left: 5px solid var(--signal);
+      padding: 15px 0 15px 17px;
+    }
+
+    .feature h3 {
+      margin: 0 0 6px;
+      font-size: 26px;
+    }
+
+    .feature p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .workflow {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .step {
+      min-height: 176px;
+      padding: 16px;
+      color: var(--white);
+      background: var(--carbon);
+      border: 1px solid var(--carbon);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .step:nth-child(even) {
+      background: var(--oxide);
+    }
+
+    .step b {
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .step span {
+      font-size: 22px;
+      font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      line-height: 1.05;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    .doc-card {
+      padding: 22px;
+      border: 1px solid var(--line);
+      background: rgba(255, 254, 250, 0.72);
+    }
+
+    .doc-card h3 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .doc-card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .footer {
+      padding: 32px clamp(18px, 5vw, 76px);
+      color: var(--white);
+      background: var(--ink);
+    }
+
+    @media (max-width: 920px) {
+      .topbar nav {
+        display: none;
+      }
+
+      .section-header,
+      .showcase,
+      .split {
+        grid-template-columns: 1fr;
+      }
+
+      .proof-grid,
+      .workflow {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .proof:nth-child(2) {
+        border-right: 0;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        overflow-x: hidden;
+      }
+
+      .hero {
+        min-height: 92vh;
+        padding-top: 92px;
+      }
+
+      h1 {
+        max-width: 9ch;
+        font-size: 43px;
+        line-height: 1.04;
+      }
+
+      .hero p {
+        max-width: 310px;
+        font-size: 18px;
+      }
+
+      .command-strip {
+        width: calc(100vw - 36px);
+      }
+
+      .command-strip pre {
+        font-size: 13px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .proof-grid,
+      .workflow {
+        grid-template-columns: 1fr;
+      }
+
+      .proof,
+      .proof:nth-child(2) {
+        border-right: 0;
+        border-bottom: 1px solid var(--ink);
+      }
+
+      .proof:last-child {
+        border-bottom: 0;
+      }
+
+      .screenshot-shell {
+        box-shadow: 10px 10px 0 var(--oxide);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="mark">R</span> Runoscope</div>
+    <nav aria-label="Primary">
+      <a href="#proof">Proof</a>
+      <a href="#report">Report</a>
+      <a href="#workflow">Workflow</a>
+      <a href="../docs/MEDIA.md">Media</a>
+    </nav>
+  </div>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Black box recorder for AI coding agents</span>
+      <h1>Every agent run becomes portable evidence.</h1>
+      <p>Runoscope wraps Codex, Claude Code, Cursor, MCP servers, and local agent commands. It records what happened, hashes the event chain, renders a static report, gates CI, and can sign detached receipts.</p>
+      <div class="command-strip" aria-label="Runoscope quickstart command">
+        <div class="command-title">
+          <span>local-first trace capture</span>
+          <span>no SaaS required</span>
+        </div>
+        <pre><code><span class="accent">$</span> runoscope guard --mode strict -- claude
+<span class="accent">$</span> runoscope report .runoscope/runs/record.runo.jsonl
+<span class="accent">$</span> runoscope receipt create .runoscope/runs/record.runo.jsonl --private-key .runoscope/keys/release.ed25519</code></pre>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="proof" class="section">
+      <div class="section-header">
+        <div>
+          <div class="kicker">Evidence surface</div>
+          <h2>Not logs. Receipts.</h2>
+        </div>
+        <p class="lead">The artifact is a `.runo.jsonl` file: each event points to the previous hash, and the detached receipt binds the final event hash to the full file SHA-256.</p>
+      </div>
+      <div class="proof-grid">
+        <div class="proof"><strong>JSONL</strong><span>Portable trace with command output, policy decisions, git status, diffs, MCP traffic, and risks.</span></div>
+        <div class="proof"><strong>SHA</strong><span>Hash-chained events make edits visible during verify, report, replay, diff, and CI.</span></div>
+        <div class="proof"><strong>CI</strong><span>`runoscope gate` fails on non-zero exits, timeouts, high risks, or custom budgets.</span></div>
+        <div class="proof"><strong>ED25519</strong><span>Detached receipts can be signed and verified without uploading traces to a hosted service.</span></div>
+      </div>
+    </section>
+
+    <section id="report" class="section">
+      <div class="showcase">
+        <div class="screenshot-shell">
+          <img src="../docs/assets/screenshots/runoscope-report.png" alt="Runoscope static trace report screenshot" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+          <pre class="fallback-terminal" hidden>Runoscope report screenshot is generated by:
+
+npm run media:capture
+
+The capture script builds the CLI, records a real demo trace, renders the report, and drives Playwright to produce screenshots and video.</pre>
+        </div>
+        <div class="feature-list">
+          <div class="kicker">Static report</div>
+          <h2>Review the whole run in one HTML file.</h2>
+          <div class="feature">
+            <h3>Timeline filter</h3>
+            <p>Search by event kind, JSON payload, or risk metadata while preserving the raw trace as the source of truth.</p>
+          </div>
+          <div class="feature">
+            <h3>Changed files</h3>
+            <p>Git status and diff capture explain what the agent touched without making reviewers reconstruct context by hand.</p>
+          </div>
+          <div class="feature">
+            <h3>Portable receipts</h3>
+            <p>Every report surfaces the final event hash, and receipts package the integrity summary for PR artifacts or releases.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow" class="section">
+      <div class="section-header">
+        <div>
+          <div class="kicker">Workflow</div>
+          <h2>Wrap, record, gate, share.</h2>
+        </div>
+        <p class="lead">Runoscope is designed for agent teams that need reviewable evidence without introducing another remote service into the loop.</p>
+      </div>
+      <div class="workflow">
+        <div class="step"><b>01</b><span>Wrap any agent command</span></div>
+        <div class="step"><b>02</b><span>Capture output, git, policy, and MCP events</span></div>
+        <div class="step"><b>03</b><span>Verify the hash chain</span></div>
+        <div class="step"><b>04</b><span>Gate CI on risk budgets</span></div>
+        <div class="step"><b>05</b><span>Attach report plus receipt to the PR</span></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="kicker">Docs built for adoption</div>
+          <h2>Everything needed to try it, trust it, and ship it.</h2>
+        </div>
+      </div>
+      <div class="split">
+        <a class="doc-card" href="../docs/GETTING_STARTED.md">
+          <h3>Getting Started</h3>
+          <p>Five-minute local run, report, receipt, and CI path.</p>
+        </a>
+        <a class="doc-card" href="../docs/SECURITY_MODEL.md">
+          <h3>Security Model</h3>
+          <p>What Runoscope proves, what it does not prove, and how redaction/signing work.</p>
+        </a>
+        <a class="doc-card" href="../docs/TRACE_FORMAT.md">
+          <h3>Trace Format</h3>
+          <p>Event schema, hash chain semantics, summaries, and receipt payloads.</p>
+        </a>
+        <a class="doc-card" href="../docs/MEDIA.md">
+          <h3>Media Pipeline</h3>
+          <p>Reproduce the README screenshots and video with Playwright.</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <strong>Runoscope</strong> turns fast AI-agent work into evidence humans can review.
+  </footer>
+</body>
+</html>

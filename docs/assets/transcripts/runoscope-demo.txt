@@ -1,0 +1,104 @@
+$ cargo build --release --locked
+    Finished `release` profile [optimized] target(s) in 0.12s
+
+$ git init .runoscope\media\demo-repo
+Initialized empty Git repository in <repo>/.runoscope/media/demo-repo/.git/
+
+$ git -C .runoscope\media\demo-repo add .
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/existing-module.md', LF will be replaced by CRLF the next time Git touches it
+
+$ git -C .runoscope\media\demo-repo -c user.name=Runoscope Demo -c user.email=demo@runoscope.local commit -m Seed demo repo
+[master (root-commit) fcdb46c] Seed demo repo
+ 2 files changed, 9 insertions(+)
+ create mode 100644 README.md
+ create mode 100644 src/existing-module.md
+
+$ target\release\runoscope.exe record --repo .runoscope\media\demo-repo --output .runoscope\media\agent.runo.jsonl -- node .runoscope\media\agent-fixture.cjs
+agent: inspecting policy, repository status, and target files
+tool.read docs/SECURITY_MODEL.md
+tool.read src/existing-module.md
+tool.write src/generated-agent-plan.md
+tool.write agent-evidence.json
+agent: completed with portable evidence
+trace: .runoscope\media\agent.runo.jsonl
+exit: 0
+agent.stderr dependency audit skipped in deterministic media fixture
+
+$ target\release\runoscope.exe verify .runoscope\media\agent.runo.jsonl
+trace: .runoscope\media\agent.runo.jsonl
+hash chain: valid
+receipt: sha256:4982b56ba793dc8117e00e6a5b6310900701f06797988e7205711ccad0f82c8d
+file sha256: sha256:02c8eae027420b0d0d3ce054e19ec6035682a299a57e8aba4b44f7319ad3f83b
+events: 14
+risks: 0
+
+$ target\release\runoscope.exe summary .runoscope\media\agent.runo.jsonl --json
+{
+  "trace_path": ".runoscope\\media\\agent.runo.jsonl",
+  "schema_version": "runo.trace.v1",
+  "run_id": "1b525b6b-31de-4695-a8d2-d309b29d5368",
+  "mode": "Record",
+  "command": [
+    "node",
+    ".runoscope\\media\\agent-fixture.cjs"
+  ],
+  "agent": {
+    "kind": "generic-command",
+    "display_name": "Generic command",
+    "executable": "node",
+    "confidence": 0.5,
+    "notes": [
+      "No first-class agent adapter matched; captured as a generic process."
+    ]
+  },
+  "capture": {
+    "mode": "pipes",
+    "stdin": "inherited",
+    "stdout": "piped",
+    "stderr": "piped",
+    "terminal": null
+  },
+  "started_at": "2026-06-01T20:21:03.273391300Z",
+  "ended_at": "2026-06-01T20:21:03.475635100Z",
+  "duration_ms": 201,
+  "event_count": 14,
+  "risk_count": 0,
+  "high_risk_count": 0,
+  "critical_risk_count": 0,
+  "exit_code": 0,
+  "timed_out": false,
+  "changed_files": [
+    "agent-evidence.json",
+    "src/generated-agent-plan.md"
+  ],
+  "kind_counts": {
+    "git.diff": 1,
+    "git.status.after": 1,
+    "git.status.before": 1,
+    "policy.preflight": 1,
+    "process.exit": 1,
+    "process.start": 1,
+    "process.stderr": 1,
+    "process.stdout": 6,
+    "trace.header": 1
+  },
+  "final_event_hash": "sha256:4982b56ba793dc8117e00e6a5b6310900701f06797988e7205711ccad0f82c8d",
+  "trace_file_sha256": "sha256:02c8eae027420b0d0d3ce054e19ec6035682a299a57e8aba4b44f7319ad3f83b",
+  "hash_chain_valid": true
+}
+
+$ target\release\runoscope.exe gate .runoscope\media\agent.runo.jsonl
+gate: pass (events 14, risks 0, high 0, critical 0)
+
+$ target\release\runoscope.exe receipt create .runoscope\media\agent.runo.jsonl --output .runoscope\media\agent.receipt.json
+receipt: .runoscope\media\agent.receipt.json
+
+$ target\release\runoscope.exe receipt verify .runoscope\media\agent.runo.jsonl .runoscope\media\agent.receipt.json
+receipt: valid
+signature: unsigned
+receipt hash: sha256:4982b56ba793dc8117e00e6a5b6310900701f06797988e7205711ccad0f82c8d
+file sha256: sha256:02c8eae027420b0d0d3ce054e19ec6035682a299a57e8aba4b44f7319ad3f83b
+
+$ target\release\runoscope.exe report .runoscope\media\agent.runo.jsonl --output .runoscope\media\agent.html
+report: .runoscope\media\agent.html

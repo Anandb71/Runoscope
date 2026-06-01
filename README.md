@@ -1,10 +1,16 @@
 # Runoscope
 
-Runoscope is a portable flight recorder for AI coding-agent runs.
+[![CI](https://github.com/Anandb71/Runoscope/actions/workflows/ci.yml/badge.svg)](https://github.com/Anandb71/Runoscope/actions/workflows/ci.yml)
+
+**Black box recorder for AI coding agents.**
 
 It wraps tools like Codex, Claude Code, OpenCode, Aider, Goose, or any local agent command and writes a `.runo.jsonl` trace: process output, git status, git diff, policy decisions, secret findings, MCP JSON-RPC traffic, and a hash chain that makes tampering visible.
 
 Think of it as a HAR file for agent work.
+
+![Runoscope showcase](docs/assets/screenshots/runoscope-showcase.png)
+
+[Watch the Playwright-recorded demo](docs/assets/videos/runoscope-demo.webm) or open the static showcase at [site/index.html](site/index.html).
 
 ```powershell
 cargo run -- record -- codex
@@ -29,6 +35,16 @@ AI coding agents can read files, run shell commands, call MCP tools, spend token
 - Can this run be replayed, diffed, and shared as evidence?
 
 Runoscope focuses on the artifact: a local-first trace that you can keep in CI, attach to a PR, render to static HTML, or compare against another run.
+
+## Screenshots
+
+Static trace report:
+
+![Runoscope report](docs/assets/screenshots/runoscope-report.png)
+
+Filtered timeline view:
+
+![Runoscope filtered report](docs/assets/screenshots/runoscope-report-filtered.png)
 
 ## Current Features
 
@@ -249,6 +265,27 @@ jobs:
 ```
 
 See `docs/GITHUB_ACTION.md`.
+
+## Docs
+
+| Doc | Purpose |
+| --- | --- |
+| [Getting Started](docs/GETTING_STARTED.md) | Five-minute local run, report, receipt, and CI path. |
+| [Architecture](docs/ARCHITECTURE.md) | Component map and capture boundary. |
+| [Trace Format](docs/TRACE_FORMAT.md) | JSONL event schema, hash chain, summaries, and receipts. |
+| [Security Model](docs/SECURITY_MODEL.md) | What Runoscope proves, what it does not prove, and how to use it safely. |
+| [GitHub Action](docs/GITHUB_ACTION.md) | Composite action setup and artifact contract. |
+| [Demo](docs/DEMO.md) | Local demo commands for trace, report, receipt, PTY, and MCP. |
+| [Media Pipeline](docs/MEDIA.md) | Reproduce the README screenshots and video with Playwright. |
+| [Launch Playbook](docs/LAUNCH_PLAYBOOK.md) | Positioning, demo checklist, and release checklist. |
+
+Generate launch assets locally:
+
+```powershell
+npm install
+npm run media:install
+npm run media:capture
+```
 
 ## Demo
 
