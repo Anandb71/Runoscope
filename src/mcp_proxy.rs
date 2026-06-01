@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
+    agent,
     policy::Policy,
     redact,
     trace::{Risk, TraceHeader, TraceMode, TraceWriter, default_trace_path},
@@ -35,6 +36,7 @@ pub fn run(command: Vec<String>, output: Option<PathBuf>, policy: Policy) -> Res
         cwd: cwd.display().to_string(),
         repo_root: None,
         command: trace_command.clone(),
+        agent: agent::detect(&trace_command),
         policy: policy.snapshot(),
         host_os: std::env::consts::OS.to_string(),
     };

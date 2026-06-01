@@ -1,0 +1,30 @@
+# GitHub Action
+
+Runoscope ships as a composite GitHub Action for recording and guarding agent commands in CI.
+
+```yaml
+name: agent-guard
+
+on:
+  pull_request:
+
+jobs:
+  runoscope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Anandb71/Runoscope@main
+        with:
+          mode: strict
+          command: cargo test --locked
+          output: .runoscope/ci/cargo-test.runo.jsonl
+```
+
+The action uploads:
+
+- the raw `.runo.jsonl` trace
+- a machine-readable `.summary.json`
+- an HTML report
+
+The action currently installs Runoscope from this repository with Cargo. Release-binary installation can replace that once tagged releases are available.

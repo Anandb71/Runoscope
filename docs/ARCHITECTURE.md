@@ -5,7 +5,9 @@ Runoscope is intentionally artifact-first. The core contract is a `.runo.jsonl` 
 ## Components
 
 - `cli`: command-line interface and argument normalization.
+- `agent`: lightweight command-based agent detection for trace headers.
 - `trace`: schema, hash-chain writer, reader, and verifier.
+- `inspect`: receipt verification and machine-readable summaries.
 - `policy`: guard modes and command preflight checks.
 - `redact`: local secret scanning and redaction.
 - `git`: repository root, status, changed files, and diff capture.
@@ -29,11 +31,18 @@ Every event has:
 
 The hash is computed over all event fields except `hash` itself. This makes accidental or malicious mutation visible during report, replay, and diff.
 
+`verify` validates the hash chain and prints both:
+
+- final event hash: the receipt for the ordered event stream
+- trace file SHA-256: the receipt for the exact file bytes
+
 ## Modes
 
 - `record`: observe and capture.
 - `guard`: observe, capture, and fail based on policy.
 - `mcp-proxy`: forward MCP stdio while capturing JSON-RPC metadata.
+- `verify`: validate trace integrity.
+- `summary`: emit human or JSON trace summaries.
 
 ## Current Capture Boundary
 
@@ -47,4 +56,4 @@ The MCP proxy is protocol-aware for newline-delimited JSON-RPC over stdio. It fo
 2. Hook adapters for agents that expose structured lifecycle events.
 3. Signed trace receipt using Ed25519.
 4. OTLP exporter.
-5. GitHub Action wrapper.
+5. PTY-backed interactive terminal capture.

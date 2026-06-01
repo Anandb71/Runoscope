@@ -12,6 +12,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
+    agent,
     cli::RunArgs,
     git,
     policy::{GuardMode, Policy},
@@ -78,6 +79,7 @@ pub fn record(options: RecordOptions) -> Result<RecordResult> {
         cwd: cwd.display().to_string(),
         repo_root,
         command: trace_command.clone(),
+        agent: agent::detect(&trace_command),
         policy: options.policy.snapshot(),
         host_os: std::env::consts::OS.to_string(),
     };

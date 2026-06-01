@@ -1,0 +1,83 @@
+name: Runoscope Guard
+description: Record and guard an AI coding-agent command, then upload the portable .runo trace.
+author: Anandb71
+
+inputs:
+  command:
+    description: Command line to execute under Runoscope.
+    required: true
+  mode:
+    description: Guard mode: observe, warn, or strict.
+    required: false
+    default: warn
+  output:
+    description: Trace output path.
+    required: false
+    default: .runoscope/ci/agent.runo.jsonl
+  policy:
+    description: Optional policy JSON path.
+    required: false
+    default: ""
+  report:
+    description: Render an HTML report next to the trace.
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Runoscope
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v runoscope >/dev/null 2>&1; then
+          cargo install --git https://github.com/Anandb71/Runoscope --locked
+        fi
+
+    - name: Run command under Runoscope
+      shell: bash
+      env:
+        RUNOSCOPE_COMMAND: ${{ inputs.command }}
+        RUNOSCOPE_MODE: ${{ inputs.mode }}
+        RUNOSCOPE_OUTPUT: ${{ inputs.output }}
+        RUNOSCOPE_POLICY: ${{ inputs.policy }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$(dirname "$RUNOSCOPE_OUTPUT")"
+        policy_args=()
+        if [ -n "$RUNOSCOPE_POLICY" ]; then
+          policy_args=(--policy "$RUNOSCOPE_POLICY")
+        fi
+        runoscope guard \
+          --mode "$RUNOSCOPE_MODE" \
+          --output "$RUNOSCOPE_OUTPUT" \
+          "${policy_args[@]}" \
+          -- bash -lc "$RUNOSCOPE_COMMAND"
+
+    - name: Verify trace
+      shell: bash
+      env:
+        RUNOSCOPE_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        runoscope verify "$RUNOSCOPE_OUTPUT"
+        runoscope summary "$RUNOSCOPE_OUTPUT" --json > "$RUNOSCOPE_OUTPUT.summary.json"
+
+    - name: Render report
+      if: ${{ inputs.report == 'true' }}
+      shell: bash
+      env:
+        RUNOSCOPE_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        runoscope report "$RUNOSCOPE_OUTPUT" --output "$RUNOSCOPE_OUTPUT.html"
+
+    - name: Upload trace artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: runoscope-trace
+        path: |
+          ${{ inputs.output }}
+          ${{ inputs.output }}.summary.json
+          ${{ inputs.output }}.html
+        if-no-files-found: error

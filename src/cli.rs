@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::{
-    diff, mcp_proxy,
+    diff, inspect, mcp_proxy,
     policy::{GuardMode, Policy},
     recorder::{self, RecordOptions},
     replay, report,
@@ -34,6 +34,10 @@ pub enum Command {
     Replay(ReplayArgs),
     /// Compare two traces.
     Diff(DiffArgs),
+    /// Verify the trace hash chain and print a portable receipt.
+    Verify(TraceReadArgs),
+    /// Print a trace summary for humans or machines.
+    Summary(TraceReadArgs),
     /// Wrap an MCP stdio server and audit JSON-RPC traffic.
     McpProxy(McpProxyArgs),
     /// Write a starter policy file.
@@ -123,6 +127,16 @@ pub struct DiffArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct TraceReadArgs {
+    /// Trace file to inspect.
+    pub trace: PathBuf,
+
+    /// Emit JSON instead of human-readable text.
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct McpProxyArgs {
     /// Output trace path. Defaults to .runoscope/runs/<run_id>.mcp.runo.jsonl.
     #[arg(short, long)]
@@ -188,6 +202,8 @@ pub fn run(args: Cli) -> Result<()> {
         }
         Command::Replay(args) => replay::replay(&args.trace, args.metadata),
         Command::Diff(args) => diff::diff(&args.left, &args.right),
+        Command::Verify(args) => inspect::verify(&args.trace, args.json),
+        Command::Summary(args) => inspect::print_summary(&args.trace, args.json),
         Command::McpProxy(args) => {
             let policy = load_policy(args.policy.as_ref())?;
             mcp_proxy::run(args.command, args.output, policy)

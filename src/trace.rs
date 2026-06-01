@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::agent::AgentInfo;
 use crate::policy::PolicySnapshot;
 
 pub const SCHEMA_VERSION: &str = "runo.trace.v1";
@@ -25,6 +26,8 @@ pub struct TraceHeader {
     pub cwd: String,
     pub repo_root: Option<String>,
     pub command: Vec<String>,
+    #[serde(default)]
+    pub agent: AgentInfo,
     pub policy: PolicySnapshot,
     pub host_os: String,
 }
@@ -194,6 +197,10 @@ pub fn verify_hash_chain(events: &[TraceEvent]) -> Result<()> {
     Ok(())
 }
 
+pub fn final_hash(events: &[TraceEvent]) -> Option<&str> {
+    events.last().map(|event| event.hash.as_str())
+}
+
 fn hash_event(
     seq: u64,
     timestamp: DateTime<Utc>,
@@ -234,6 +241,7 @@ mod tests {
             cwd: ".".to_string(),
             repo_root: None,
             command: vec!["echo".to_string(), "hello".to_string()],
+            agent: AgentInfo::default(),
             policy: Policy::default().snapshot(),
             host_os: "test".to_string(),
         };

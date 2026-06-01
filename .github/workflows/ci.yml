@@ -16,3 +16,10 @@ jobs:
         run: cargo check --locked
       - name: Test
         run: cargo test --locked
+      - name: CLI smoke
+        run: |
+          cargo run --locked -- doctor
+          cargo run --locked -- record --output .runoscope/ci/smoke.runo.jsonl -- bash -lc "echo runoscope-smoke"
+          cargo run --locked -- verify .runoscope/ci/smoke.runo.jsonl
+          cargo run --locked -- summary .runoscope/ci/smoke.runo.jsonl --json
+          cargo run --locked -- report .runoscope/ci/smoke.runo.jsonl --output .runoscope/ci/smoke.html

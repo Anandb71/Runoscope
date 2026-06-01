@@ -9,6 +9,8 @@ Think of it as a HAR file for agent work.
 ```powershell
 cargo run -- record -- codex
 cargo run -- guard --mode strict -- claude
+cargo run -- verify .runoscope/runs/record-<id>.runo.jsonl
+cargo run -- summary .runoscope/runs/record-<id>.runo.jsonl --json
 cargo run -- report .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- replay .runoscope/runs/record-<id>.runo.jsonl --metadata
 ```
@@ -32,7 +34,10 @@ Runoscope focuses on the artifact: a local-first trace that you can keep in CI, 
 - `report`: render a single self-contained HTML timeline from a `.runo.jsonl` trace.
 - `replay`: print captured output from a trace, optionally with event metadata.
 - `diff`: compare two traces by event counts, risk counts, exit code, and changed files.
+- `verify`: validate the hash chain and print a receipt with the final event hash and file hash.
+- `summary`: emit human-readable or JSON trace summaries for CI and dashboards.
 - `mcp-proxy`: wrap an MCP stdio server and audit JSON-RPC messages without changing the server.
+- Agent metadata: first-pass detection for Codex, Claude Code, OpenCode, Aider, Goose, Gemini CLI, Cline, Cursor, MCP servers, and generic commands.
 - Hash-chained events: every event includes `prev_hash` and `hash`.
 - Secret redaction: common API keys and token assignments are redacted by default.
 
@@ -43,6 +48,22 @@ For now, build from source:
 ```powershell
 cargo build --release
 .\target\release\runoscope.exe doctor
+```
+
+Or install from GitHub with Cargo:
+
+```powershell
+cargo install --git https://github.com/Anandb71/Runoscope --locked
+```
+
+Install helper scripts are also included:
+
+```powershell
+.\scripts\install.ps1
+```
+
+```bash
+sh scripts/install.sh
 ```
 
 Planned distribution targets:
@@ -95,6 +116,31 @@ runoscope report .runoscope/runs/record-<uuid>.runo.jsonl
 
 This writes a static HTML report next to the trace.
 
+The report includes agent metadata, risk totals, final receipt hash, changed files, event mix, timeline search, and a risk-only filter.
+
+### Verify
+
+```powershell
+runoscope verify .runoscope/runs/record-<uuid>.runo.jsonl
+```
+
+`verify` fails if the hash chain has been modified and prints a receipt:
+
+```text
+hash chain: valid
+receipt: sha256:...
+file sha256: sha256:...
+```
+
+### Summary
+
+```powershell
+runoscope summary .runoscope/runs/record-<uuid>.runo.jsonl
+runoscope summary .runoscope/runs/record-<uuid>.runo.jsonl --json
+```
+
+The JSON summary includes run id, mode, agent, command, duration, risk counts, changed files, event kind counts, final event hash, and trace file hash.
+
 ### Replay
 
 ```powershell
@@ -133,6 +179,42 @@ Wrap any stdio MCP server:
 
 The proxy forwards stdin/stdout unchanged and records redacted JSON-RPC metadata plus raw redacted lines.
 
+## GitHub Action
+
+Use Runoscope as a PR gate:
+
+```yaml
+name: agent-guard
+
+on:
+  pull_request:
+
+jobs:
+  runoscope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Anandb71/Runoscope@main
+        with:
+          mode: strict
+          command: cargo test --locked
+          output: .runoscope/ci/cargo-test.runo.jsonl
+```
+
+See `docs/GITHUB_ACTION.md`.
+
+## Demo
+
+The `examples/` directory includes a tiny demo agent and demo MCP server:
+
+```powershell
+cargo run -- record --output .runoscope/demo/agent.runo.jsonl -- powershell -NoProfile -File examples/demo-agent.ps1
+cargo run -- report .runoscope/demo/agent.runo.jsonl --output .runoscope/demo/agent.html
+```
+
+See `docs/DEMO.md`.
+
 ## Trace Format
 
 Each line is one JSON event:
@@ -149,7 +231,7 @@ Each line is one JSON event:
 }
 ```
 
-The first event is `trace.header` and includes schema version, command, mode, cwd, repo root, OS, and policy snapshot.
+The first event is `trace.header` and includes schema version, command, agent metadata, mode, cwd, repo root, OS, and policy snapshot.
 
 ## Design Principles
 
@@ -165,7 +247,7 @@ The first event is `trace.header` and includes schema version, command, mode, cw
 - Real PTY capture for richer interactive terminal sessions.
 - Native hook adapters for Codex, Claude Code, OpenCode, Cursor, and Goose.
 - OTLP export using OpenTelemetry GenAI and MCP semantic conventions.
-- CI GitHub Action that fails on high-risk trace findings.
+- Release binaries and package-manager distribution.
 - Deterministic worktree replay for agent workflows that can be re-run safely.
 - Signed trace receipts.
 

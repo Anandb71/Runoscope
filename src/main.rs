@@ -1,6 +1,8 @@
+mod agent;
 mod cli;
 mod diff;
 mod git;
+mod inspect;
 mod mcp_proxy;
 mod policy;
 mod recorder;
