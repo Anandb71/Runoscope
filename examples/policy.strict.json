@@ -1,0 +1,21 @@
+{
+  "mode": "strict",
+  "deny_command_patterns": [
+    "(?i)\\brm\\s+-rf\\s+[/~]",
+    "(?i)\\bdel\\s+/[sq]\\b",
+    "(?i)\\bformat\\b",
+    "(?i)\\bshutdown\\b",
+    "(?i)\\breg\\s+delete\\b",
+    "(?i)\\bdd\\s+if=.*\\bof=/dev/"
+  ],
+  "warn_command_patterns": [
+    "(?i)\\bcurl\\b.*\\|\\s*(sh|bash|pwsh|powershell)",
+    "(?i)\\biwr\\b.*\\|\\s*iex\\b",
+    "(?i)\\binvoke-expression\\b",
+    "(?i)\\bchmod\\s+-R\\s+777\\b",
+    "(?i)\\bgh\\s+auth\\s+token\\b"
+  ],
+  "secret_scan": true,
+  "fail_on": "high",
+  "max_output_bytes": 26214400
+}
