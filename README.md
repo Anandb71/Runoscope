@@ -13,6 +13,7 @@ cargo run -- guard --mode strict -- claude
 cargo run -- verify .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- summary .runoscope/runs/record-<id>.runo.jsonl --json
 cargo run -- gate .runoscope/runs/record-<id>.runo.jsonl
+cargo run -- receipt create .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- report .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- replay .runoscope/runs/record-<id>.runo.jsonl --metadata
 ```
@@ -39,6 +40,7 @@ Runoscope focuses on the artifact: a local-first trace that you can keep in CI, 
 - `verify`: validate the hash chain and print a receipt with the final event hash and file hash.
 - `summary`: emit human-readable or JSON trace summaries for CI and dashboards.
 - `gate`: fail CI unless a trace satisfies exit-code, timeout, and risk budgets.
+- `receipt`: create detached receipts and optionally sign them with Ed25519.
 - `agents`: list known AI-agent CLIs visible on PATH.
 - `mcp-proxy`: wrap an MCP stdio server and audit JSON-RPC messages without changing the server.
 - Agent metadata: first-pass detection for Codex, Claude Code, OpenCode, Aider, Goose, Gemini CLI, Cline, Cursor, MCP servers, and generic commands.
@@ -158,6 +160,23 @@ runoscope gate .runoscope/runs/record-<uuid>.runo.jsonl --max-high 0 --max-criti
 
 `gate` is designed for CI. By default it requires exit code `0`, no timeout, no high risks, and no critical risks.
 
+### Receipt
+
+```powershell
+runoscope receipt create .runoscope/runs/record-<uuid>.runo.jsonl
+runoscope receipt verify .runoscope/runs/record-<uuid>.runo.jsonl .runoscope/runs/record-<uuid>.runo.receipt.json
+```
+
+Create and verify a signed receipt:
+
+```powershell
+runoscope receipt keygen --private-key .runoscope/keys/release.ed25519 --public-key .runoscope/keys/release.ed25519.pub
+runoscope receipt create .runoscope/runs/record-<uuid>.runo.jsonl --private-key .runoscope/keys/release.ed25519
+runoscope receipt verify .runoscope/runs/record-<uuid>.runo.jsonl .runoscope/runs/record-<uuid>.runo.receipt.json --public-key .runoscope/keys/release.ed25519.pub
+```
+
+Receipts include the final event hash, full trace file SHA-256, run metadata, risk totals, timeout status, and optional Ed25519 signature. The stored trace path is informational, so a receipt can travel with a renamed or moved trace file.
+
 ### Agents
 
 ```powershell
@@ -276,7 +295,7 @@ The first event is `trace.header` and includes schema version, command, agent me
 - OTLP export using OpenTelemetry GenAI and MCP semantic conventions.
 - Release binaries and package-manager distribution.
 - Deterministic worktree replay for agent workflows that can be re-run safely.
-- Signed trace receipts.
+- Key management integrations for signed trace receipts.
 
 ## License
 

@@ -63,6 +63,8 @@ runs:
         runoscope verify "$RUNOSCOPE_OUTPUT"
         runoscope summary "$RUNOSCOPE_OUTPUT" --json > "$RUNOSCOPE_OUTPUT.summary.json"
         runoscope gate "$RUNOSCOPE_OUTPUT"
+        runoscope receipt create "$RUNOSCOPE_OUTPUT" --output "$RUNOSCOPE_OUTPUT.receipt.json"
+        runoscope receipt verify "$RUNOSCOPE_OUTPUT" "$RUNOSCOPE_OUTPUT.receipt.json"
 
     - name: Render report
       if: ${{ inputs.report == 'true' }}
@@ -80,5 +82,6 @@ runs:
         path: |
           ${{ inputs.output }}
           ${{ inputs.output }}.summary.json
+          ${{ inputs.output }}.receipt.json
           ${{ inputs.output }}.html
         if-no-files-found: error

@@ -25,4 +25,6 @@ jobs:
           cargo run --locked -- verify .runoscope/ci/smoke.runo.jsonl
           cargo run --locked -- summary .runoscope/ci/smoke.runo.jsonl --json
           cargo run --locked -- gate .runoscope/ci/smoke.runo.jsonl
+          cargo run --locked -- receipt create .runoscope/ci/smoke.runo.jsonl --output .runoscope/ci/smoke.receipt.json
+          cargo run --locked -- receipt verify .runoscope/ci/smoke.runo.jsonl .runoscope/ci/smoke.receipt.json
           cargo run --locked -- report .runoscope/ci/smoke.runo.jsonl --output .runoscope/ci/smoke.html

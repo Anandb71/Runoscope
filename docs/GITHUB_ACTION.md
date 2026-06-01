@@ -25,6 +25,7 @@ The action uploads:
 
 - the raw `.runo.jsonl` trace
 - a machine-readable `.summary.json`
+- a detached `.receipt.json`
 - an HTML report
 
 The action currently installs Runoscope from this repository with Cargo. Release-binary installation can replace that once tagged releases are available.
@@ -35,6 +36,9 @@ The action also runs:
 runoscope verify "$TRACE"
 runoscope summary "$TRACE" --json
 runoscope gate "$TRACE"
+runoscope receipt create "$TRACE" --output "$TRACE.receipt.json"
+runoscope receipt verify "$TRACE" "$TRACE.receipt.json"
 ```
 
 `gate` requires exit code `0`, no timeout, no high risks, and no critical risks.
+The receipt is unsigned by default in the composite action so PR artifacts remain self-contained without requiring a repository secret key.

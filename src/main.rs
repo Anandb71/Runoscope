@@ -5,6 +5,7 @@ mod git;
 mod inspect;
 mod mcp_proxy;
 mod policy;
+mod receipt;
 mod recorder;
 mod redact;
 mod replay;

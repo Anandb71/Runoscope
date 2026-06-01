@@ -6,6 +6,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use crate::{
     agent, diff, inspect, mcp_proxy,
     policy::{GuardMode, Policy},
+    receipt,
     recorder::{self, RecordOptions},
     replay, report,
 };
@@ -40,6 +41,9 @@ pub enum Command {
     Summary(TraceReadArgs),
     /// Fail unless a trace satisfies CI/release gates.
     Gate(GateArgs),
+    /// Create, verify, or sign detached trace receipts.
+    #[command(subcommand)]
+    Receipt(ReceiptCommand),
     /// List known AI-agent CLIs visible on PATH.
     Agents(AgentsArgs),
     /// Wrap an MCP stdio server and audit JSON-RPC traffic.
@@ -174,6 +178,58 @@ pub struct GateArgs {
     pub allow_timeout: bool,
 }
 
+#[derive(Debug, Subcommand)]
+pub enum ReceiptCommand {
+    /// Create a detached receipt for a trace.
+    Create(ReceiptCreateArgs),
+    /// Verify a detached receipt against a trace.
+    Verify(ReceiptVerifyArgs),
+    /// Generate an Ed25519 signing keypair.
+    Keygen(ReceiptKeygenArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ReceiptCreateArgs {
+    /// Trace file to receipt.
+    pub trace: PathBuf,
+
+    /// Output receipt path. Defaults to replacing the trace extension with .receipt.json.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+
+    /// Optional Ed25519 private key file as 32-byte hex.
+    #[arg(long)]
+    pub private_key: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReceiptVerifyArgs {
+    /// Trace file to compare with the receipt.
+    pub trace: PathBuf,
+
+    /// Receipt JSON file.
+    pub receipt: PathBuf,
+
+    /// Optional Ed25519 public key file as 32-byte hex. If omitted, use the key embedded in the receipt.
+    #[arg(long)]
+    pub public_key: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct ReceiptKeygenArgs {
+    /// Private key output path.
+    #[arg(long, default_value = ".runoscope/keys/runoscope.ed25519")]
+    pub private_key: PathBuf,
+
+    /// Public key output path.
+    #[arg(long, default_value = ".runoscope/keys/runoscope.ed25519.pub")]
+    pub public_key: PathBuf,
+
+    /// Overwrite existing key files.
+    #[arg(long)]
+    pub force: bool,
+}
+
 #[derive(Debug, Args)]
 pub struct AgentsArgs {
     /// Emit JSON instead of a table.
@@ -263,6 +319,24 @@ pub fn run(args: Cli) -> Result<()> {
                 allow_timeout: args.allow_timeout,
             },
         ),
+        Command::Receipt(args) => match args {
+            ReceiptCommand::Create(args) => receipt::create(receipt::CreateOptions {
+                trace: args.trace,
+                output: args.output,
+                private_key: args.private_key,
+            })
+            .map(|_| ()),
+            ReceiptCommand::Verify(args) => receipt::verify(receipt::VerifyOptions {
+                trace: args.trace,
+                receipt: args.receipt,
+                public_key: args.public_key,
+            }),
+            ReceiptCommand::Keygen(args) => receipt::keygen(receipt::KeygenOptions {
+                private_key: args.private_key,
+                public_key: args.public_key,
+                force: args.force,
+            }),
+        },
         Command::Agents(args) => {
             let probes = agent::inventory(args.versions);
             if args.json {

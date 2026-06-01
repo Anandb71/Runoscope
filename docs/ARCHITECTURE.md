@@ -8,6 +8,7 @@ Runoscope is intentionally artifact-first. The core contract is a `.runo.jsonl` 
 - `agent`: lightweight command-based agent detection for trace headers.
 - `trace`: schema, hash-chain writer, reader, and verifier.
 - `inspect`: receipt verification and machine-readable summaries.
+- `receipt`: detached trace receipts and optional Ed25519 signatures.
 - `policy`: guard modes and command preflight checks.
 - `redact`: local secret scanning and redaction.
 - `git`: repository root, status, changed files, and diff capture.
@@ -37,6 +38,8 @@ The hash is computed over all event fields except `hash` itself. This makes acci
 - final event hash: the receipt for the ordered event stream
 - trace file SHA-256: the receipt for the exact file bytes
 
+`receipt create` writes a detached JSON receipt containing those hashes plus run metadata, risk totals, timeout status, and optional Ed25519 signature. The receipt's stored trace path is informational so the trace/receipt pair can be moved together.
+
 ## Modes
 
 - `record`: observe and capture.
@@ -46,6 +49,7 @@ The hash is computed over all event fields except `hash` itself. This makes acci
 - `summary`: emit human or JSON trace summaries.
 - `gate`: fail unless risk, timeout, and exit-code budgets pass.
 - `agents`: inspect known agent CLIs on PATH.
+- `receipt`: create, verify, and sign detached evidence receipts.
 
 ## Current Capture Boundary
 
@@ -59,6 +63,6 @@ The MCP proxy is protocol-aware for newline-delimited JSON-RPC over stdio. It fo
 
 1. Deeper PTY stdin forwarding with safe close semantics.
 2. Hook adapters for agents that expose structured lifecycle events.
-3. Signed trace receipt using Ed25519.
+3. Key management integrations for signed trace receipts.
 4. OTLP exporter.
 5. First-class release installation paths.

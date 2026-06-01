@@ -7,7 +7,17 @@ cargo run -- record --output .runoscope/demo/agent.runo.jsonl -- powershell -NoP
 cargo run -- verify .runoscope/demo/agent.runo.jsonl
 cargo run -- summary .runoscope/demo/agent.runo.jsonl --json
 cargo run -- gate .runoscope/demo/agent.runo.jsonl
+cargo run -- receipt create .runoscope/demo/agent.runo.jsonl
+cargo run -- receipt verify .runoscope/demo/agent.runo.jsonl .runoscope/demo/agent.runo.receipt.json
 cargo run -- report .runoscope/demo/agent.runo.jsonl --output .runoscope/demo/agent.html
+```
+
+Generate a signed evidence receipt:
+
+```powershell
+cargo run -- receipt keygen --private-key .runoscope/demo/keys/demo.ed25519 --public-key .runoscope/demo/keys/demo.ed25519.pub --force
+cargo run -- receipt create .runoscope/demo/agent.runo.jsonl --output .runoscope/demo/agent.signed.receipt.json --private-key .runoscope/demo/keys/demo.ed25519
+cargo run -- receipt verify .runoscope/demo/agent.runo.jsonl .runoscope/demo/agent.signed.receipt.json --public-key .runoscope/demo/keys/demo.ed25519.pub
 ```
 
 Generate a guard failure with a fake API key:
