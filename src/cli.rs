@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::{
-    diff, inspect, mcp_proxy,
+    agent, diff, inspect, mcp_proxy,
     policy::{GuardMode, Policy},
     recorder::{self, RecordOptions},
     replay, report,
@@ -38,6 +38,10 @@ pub enum Command {
     Verify(TraceReadArgs),
     /// Print a trace summary for humans or machines.
     Summary(TraceReadArgs),
+    /// Fail unless a trace satisfies CI/release gates.
+    Gate(GateArgs),
+    /// List known AI-agent CLIs visible on PATH.
+    Agents(AgentsArgs),
     /// Wrap an MCP stdio server and audit JSON-RPC traffic.
     McpProxy(McpProxyArgs),
     /// Write a starter policy file.
@@ -63,6 +67,14 @@ pub struct RunArgs {
     /// Keep raw secrets in the local trace. By default findings are redacted.
     #[arg(long)]
     pub no_redact: bool,
+
+    /// Spawn the command in a pseudo-terminal for interactive terminal-native agents.
+    #[arg(long)]
+    pub pty: bool,
+
+    /// Kill the wrapped command if it runs longer than this many seconds. PTY mode defaults to 300.
+    #[arg(long)]
+    pub timeout_seconds: Option<u64>,
 
     /// Command to run. Use -- before the command.
     #[arg(last = true, required = true)]
@@ -137,6 +149,43 @@ pub struct TraceReadArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct GateArgs {
+    /// Trace file to gate.
+    pub trace: PathBuf,
+
+    /// Maximum total risks. Omit to allow any total risk count if severity budgets pass.
+    #[arg(long)]
+    pub max_risks: Option<usize>,
+
+    /// Maximum high-or-worse risks.
+    #[arg(long, default_value_t = 0)]
+    pub max_high: usize,
+
+    /// Maximum critical risks.
+    #[arg(long, default_value_t = 0)]
+    pub max_critical: usize,
+
+    /// Allow non-zero process exit codes.
+    #[arg(long)]
+    pub allow_nonzero_exit: bool,
+
+    /// Allow process timeout findings.
+    #[arg(long)]
+    pub allow_timeout: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AgentsArgs {
+    /// Emit JSON instead of a table.
+    #[arg(long)]
+    pub json: bool,
+
+    /// Also run each available agent with --version.
+    #[arg(long)]
+    pub versions: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct McpProxyArgs {
     /// Output trace path. Defaults to .runoscope/runs/<run_id>.mcp.runo.jsonl.
     #[arg(short, long)]
@@ -204,6 +253,36 @@ pub fn run(args: Cli) -> Result<()> {
         Command::Diff(args) => diff::diff(&args.left, &args.right),
         Command::Verify(args) => inspect::verify(&args.trace, args.json),
         Command::Summary(args) => inspect::print_summary(&args.trace, args.json),
+        Command::Gate(args) => inspect::gate(
+            &args.trace,
+            inspect::GateOptions {
+                max_risks: args.max_risks,
+                max_high: args.max_high,
+                max_critical: args.max_critical,
+                require_exit_zero: !args.allow_nonzero_exit,
+                allow_timeout: args.allow_timeout,
+            },
+        ),
+        Command::Agents(args) => {
+            let probes = agent::inventory(args.versions);
+            if args.json {
+                println!("{}", serde_json::to_string_pretty(&probes)?);
+            } else {
+                println!("{:<16} {:<10} Path", "Agent", "Available");
+                for probe in probes {
+                    println!(
+                        "{:<16} {:<10} {}",
+                        probe.display_name,
+                        if probe.available { "yes" } else { "no" },
+                        probe.path.unwrap_or_else(|| "-".to_string())
+                    );
+                    if let Some(version) = probe.version {
+                        println!("{:<16} {:<10} {}", "", "version", version);
+                    }
+                }
+            }
+            Ok(())
+        }
         Command::McpProxy(args) => {
             let policy = load_policy(args.policy.as_ref())?;
             mcp_proxy::run(args.command, args.output, policy)

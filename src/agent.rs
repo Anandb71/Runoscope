@@ -1,4 +1,7 @@
-use std::path::Path;
+use std::{
+    path::Path,
+    process::{Command, Stdio},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +12,16 @@ pub struct AgentInfo {
     pub executable: String,
     pub confidence: f32,
     pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AgentProbe {
+    pub kind: AgentKind,
+    pub display_name: String,
+    pub command: String,
+    pub available: bool,
+    pub path: Option<String>,
+    pub version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -83,6 +96,122 @@ pub fn detect(command: &[String]) -> AgentInfo {
     }
 }
 
+pub fn inventory(include_versions: bool) -> Vec<AgentProbe> {
+    known_agents()
+        .into_iter()
+        .map(|known| {
+            let path = find_on_path(known.command);
+            let version = if include_versions && path.is_some() {
+                version_string(known.command)
+            } else {
+                None
+            };
+            AgentProbe {
+                kind: known.kind,
+                display_name: known.display_name.to_string(),
+                command: known.command.to_string(),
+                available: path.is_some(),
+                path,
+                version,
+            }
+        })
+        .collect()
+}
+
+struct KnownAgent {
+    kind: AgentKind,
+    display_name: &'static str,
+    command: &'static str,
+}
+
+fn known_agents() -> Vec<KnownAgent> {
+    vec![
+        KnownAgent {
+            kind: AgentKind::Codex,
+            display_name: "Codex",
+            command: "codex",
+        },
+        KnownAgent {
+            kind: AgentKind::ClaudeCode,
+            display_name: "Claude Code",
+            command: "claude",
+        },
+        KnownAgent {
+            kind: AgentKind::OpenCode,
+            display_name: "OpenCode",
+            command: "opencode",
+        },
+        KnownAgent {
+            kind: AgentKind::Aider,
+            display_name: "Aider",
+            command: "aider",
+        },
+        KnownAgent {
+            kind: AgentKind::Goose,
+            display_name: "Goose",
+            command: "goose",
+        },
+        KnownAgent {
+            kind: AgentKind::GeminiCli,
+            display_name: "Gemini CLI",
+            command: "gemini",
+        },
+        KnownAgent {
+            kind: AgentKind::Cline,
+            display_name: "Cline",
+            command: "cline",
+        },
+        KnownAgent {
+            kind: AgentKind::Cursor,
+            display_name: "Cursor",
+            command: "cursor",
+        },
+    ]
+}
+
+fn find_on_path(command: &str) -> Option<String> {
+    let output = if cfg!(windows) {
+        Command::new("where.exe").arg(command).output().ok()?
+    } else {
+        Command::new("sh")
+            .args(["-c", &format!("command -v {}", shell_quote(command))])
+            .output()
+            .ok()?
+    };
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(str::to_string)
+}
+
+fn version_string(command: &str) -> Option<String> {
+    let output = Command::new(command)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = if output.stdout.is_empty() {
+        String::from_utf8_lossy(&output.stderr).to_string()
+    } else {
+        String::from_utf8_lossy(&output.stdout).to_string()
+    };
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(str::to_string)
+}
+
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
 fn executable_name(executable: &str) -> String {
     Path::new(executable)
         .file_stem()
@@ -105,5 +234,11 @@ mod tests {
     fn detects_generic_command() {
         let agent = detect(&["powershell".to_string(), "-Command".to_string()]);
         assert_eq!(agent.kind, AgentKind::GenericCommand);
+    }
+
+    #[test]
+    fn inventory_contains_codex_probe() {
+        let probes = inventory(false);
+        assert!(probes.iter().any(|probe| probe.command == "codex"));
     }
 }

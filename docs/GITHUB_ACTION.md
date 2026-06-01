@@ -28,3 +28,13 @@ The action uploads:
 - an HTML report
 
 The action currently installs Runoscope from this repository with Cargo. Release-binary installation can replace that once tagged releases are available.
+
+The action also runs:
+
+```bash
+runoscope verify "$TRACE"
+runoscope summary "$TRACE" --json
+runoscope gate "$TRACE"
+```
+
+`gate` requires exit code `0`, no timeout, no high risks, and no critical risks.

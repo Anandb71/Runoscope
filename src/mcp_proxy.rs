@@ -37,6 +37,13 @@ pub fn run(command: Vec<String>, output: Option<PathBuf>, policy: Policy) -> Res
         repo_root: None,
         command: trace_command.clone(),
         agent: agent::detect(&trace_command),
+        capture: crate::trace::CaptureInfo {
+            mode: crate::trace::CaptureMode::Pipes,
+            stdin: "forwarded".to_string(),
+            stdout: "forwarded".to_string(),
+            stderr: "piped".to_string(),
+            terminal: None,
+        },
         policy: policy.snapshot(),
         host_os: std::env::consts::OS.to_string(),
     };

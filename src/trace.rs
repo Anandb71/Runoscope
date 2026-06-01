@@ -28,8 +28,38 @@ pub struct TraceHeader {
     pub command: Vec<String>,
     #[serde(default)]
     pub agent: AgentInfo,
+    #[serde(default)]
+    pub capture: CaptureInfo,
     pub policy: PolicySnapshot,
     pub host_os: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CaptureInfo {
+    pub mode: CaptureMode,
+    pub stdin: String,
+    pub stdout: String,
+    pub stderr: String,
+    pub terminal: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum CaptureMode {
+    Pipes,
+    Pty,
+}
+
+impl Default for CaptureInfo {
+    fn default() -> Self {
+        Self {
+            mode: CaptureMode::Pipes,
+            stdin: "inherited".to_string(),
+            stdout: "piped".to_string(),
+            stderr: "piped".to_string(),
+            terminal: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -242,6 +272,7 @@ mod tests {
             repo_root: None,
             command: vec!["echo".to_string(), "hello".to_string()],
             agent: AgentInfo::default(),
+            capture: CaptureInfo::default(),
             policy: Policy::default().snapshot(),
             host_os: "test".to_string(),
         };

@@ -88,14 +88,13 @@ impl Summary {
             if event.kind == "process.exit" {
                 exit_code = event.data.get("code").and_then(|value| value.as_i64());
             }
-            if event.kind == "git.status.after" {
-                if let Some(status) = event
+            if event.kind == "git.status.after"
+                && let Some(status) = event
                     .data
                     .get("status_short")
                     .and_then(|value| value.as_str())
-                {
-                    changed_files.extend(git::changed_files_from_status(status));
-                }
+            {
+                changed_files.extend(git::changed_files_from_status(status));
             }
         }
         Self {

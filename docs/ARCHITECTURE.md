@@ -16,6 +16,7 @@ Runoscope is intentionally artifact-first. The core contract is a `.runo.jsonl` 
 - `report`: static HTML timeline renderer.
 - `replay`: captured stdout/stderr playback.
 - `diff`: trace-to-trace comparison.
+- `gate`: implemented in `inspect`, enforces CI budgets over trace summaries.
 
 ## Event Model
 
@@ -43,17 +44,21 @@ The hash is computed over all event fields except `hash` itself. This makes acci
 - `mcp-proxy`: forward MCP stdio while capturing JSON-RPC metadata.
 - `verify`: validate trace integrity.
 - `summary`: emit human or JSON trace summaries.
+- `gate`: fail unless risk, timeout, and exit-code budgets pass.
+- `agents`: inspect known agent CLIs on PATH.
 
 ## Current Capture Boundary
 
-The first implementation uses standard process wrapping with inherited stdin and piped stdout/stderr. This is enough for non-TUI commands and many agent invocations, but rich terminal UI capture will need PTY support.
+The default implementation uses standard process wrapping with inherited stdin and piped stdout/stderr. This is enough for non-TUI commands and many agent invocations.
+
+`--pty` uses `portable-pty` to allocate a pseudo-terminal for agents that behave differently when stdout is piped. PTY mode records combined terminal output as `terminal.output`, marks the trace header capture mode as `Pty`, and defaults to a 300 second timeout to avoid wedged terminal sessions. On Windows, some shells may enter an interactive terminal even when arguments are supplied; the timeout and `process.timeout` risk make that failure visible instead of silent.
 
 The MCP proxy is protocol-aware for newline-delimited JSON-RPC over stdio. It forwards bytes as lines, records method/id/tool metadata, redacts secrets, and leaves the underlying MCP server unchanged.
 
 ## Next Technical Milestones
 
-1. PTY abstraction for Windows/macOS/Linux.
+1. Deeper PTY stdin forwarding with safe close semantics.
 2. Hook adapters for agents that expose structured lifecycle events.
 3. Signed trace receipt using Ed25519.
 4. OTLP exporter.
-5. PTY-backed interactive terminal capture.
+5. First-class release installation paths.

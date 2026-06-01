@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     agent::AgentInfo,
     git,
-    trace::{self, RiskLevel, TraceEvent, TraceHeader},
+    trace::{self, CaptureInfo, RiskLevel, TraceEvent, TraceHeader},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -24,6 +24,7 @@ pub struct TraceSummary {
     pub mode: Option<String>,
     pub command: Vec<String>,
     pub agent: AgentInfo,
+    pub capture: CaptureInfo,
     pub started_at: Option<DateTime<Utc>>,
     pub ended_at: Option<DateTime<Utc>>,
     pub duration_ms: Option<i64>,
@@ -32,11 +33,21 @@ pub struct TraceSummary {
     pub high_risk_count: usize,
     pub critical_risk_count: usize,
     pub exit_code: Option<i64>,
+    pub timed_out: bool,
     pub changed_files: Vec<String>,
     pub kind_counts: BTreeMap<String, usize>,
     pub final_event_hash: Option<String>,
     pub trace_file_sha256: String,
     pub hash_chain_valid: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct GateOptions {
+    pub max_risks: Option<usize>,
+    pub max_high: usize,
+    pub max_critical: usize,
+    pub require_exit_zero: bool,
+    pub allow_timeout: bool,
 }
 
 pub fn print_summary(path: &Path, json: bool) -> Result<()> {
@@ -70,6 +81,60 @@ pub fn verify(path: &Path, json: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn gate(path: &Path, options: GateOptions) -> Result<()> {
+    let summary = summarize_trace(path)?;
+    let mut failures = Vec::new();
+
+    if let Some(max_risks) = options.max_risks
+        && summary.risk_count > max_risks
+    {
+        failures.push(format!(
+            "risk count {} exceeds max {}",
+            summary.risk_count, max_risks
+        ));
+    }
+    if summary.high_risk_count > options.max_high {
+        failures.push(format!(
+            "high-risk count {} exceeds max {}",
+            summary.high_risk_count, options.max_high
+        ));
+    }
+    if summary.critical_risk_count > options.max_critical {
+        failures.push(format!(
+            "critical-risk count {} exceeds max {}",
+            summary.critical_risk_count, options.max_critical
+        ));
+    }
+    if options.require_exit_zero && summary.exit_code != Some(0) {
+        failures.push(format!(
+            "exit code is {}, expected 0",
+            summary
+                .exit_code
+                .map(|code| code.to_string())
+                .unwrap_or_else(|| "n/a".to_string())
+        ));
+    }
+    if !options.allow_timeout && summary.timed_out {
+        failures.push("trace contains a timed-out process".to_string());
+    }
+
+    if failures.is_empty() {
+        println!(
+            "gate: pass (events {}, risks {}, high {}, critical {})",
+            summary.event_count,
+            summary.risk_count,
+            summary.high_risk_count,
+            summary.critical_risk_count
+        );
+        return Ok(());
+    }
+
+    for failure in &failures {
+        eprintln!("gate: {failure}");
+    }
+    anyhow::bail!("trace gate failed with {} failure(s)", failures.len())
+}
+
 pub fn summarize_trace(path: &Path) -> Result<TraceSummary> {
     let events = trace::read_trace(path)?;
     trace::verify_hash_chain(&events)?;
@@ -89,6 +154,7 @@ fn build_summary(
     let mut high_risk_count = 0;
     let mut critical_risk_count = 0;
     let mut exit_code = None;
+    let mut timed_out = false;
     let mut changed_files = Vec::new();
 
     for event in events {
@@ -106,15 +172,19 @@ fn build_summary(
             .count();
         if event.kind == "process.exit" || event.kind == "mcp.proxy.exit" {
             exit_code = event.data.get("code").and_then(|value| value.as_i64());
+            timed_out |= event
+                .data
+                .get("timed_out")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false);
         }
-        if event.kind == "git.status.after" {
-            if let Some(status) = event
+        if event.kind == "git.status.after"
+            && let Some(status) = event
                 .data
                 .get("status_short")
                 .and_then(|value| value.as_str())
-            {
-                changed_files = git::changed_files_from_status(status);
-            }
+        {
+            changed_files = git::changed_files_from_status(status);
         }
     }
 
@@ -125,13 +195,14 @@ fn build_summary(
         _ => None,
     };
 
-    let (schema_version, run_id, mode, command, agent, started_at) = match header {
+    let (schema_version, run_id, mode, command, agent, capture, started_at) = match header {
         Some(header) => (
             Some(header.schema_version),
             Some(header.run_id.to_string()),
             Some(format!("{:?}", header.mode)),
             header.command,
             header.agent,
+            header.capture,
             Some(header.started_at),
         ),
         None => (
@@ -140,6 +211,7 @@ fn build_summary(
             None,
             Vec::new(),
             AgentInfo::default(),
+            CaptureInfo::default(),
             first_event_at,
         ),
     };
@@ -151,6 +223,7 @@ fn build_summary(
         mode,
         command,
         agent,
+        capture,
         started_at,
         ended_at: last_event_at,
         duration_ms,
@@ -159,6 +232,7 @@ fn build_summary(
         high_risk_count,
         critical_risk_count,
         exit_code,
+        timed_out,
         changed_files,
         kind_counts,
         final_event_hash: trace::final_hash(events).map(str::to_string),
@@ -173,6 +247,7 @@ fn print_human_summary(summary: &TraceSummary) {
         println!("run: {run_id}");
     }
     println!("agent: {}", summary.agent.display_name);
+    println!("capture: {:?}", summary.capture.mode);
     if !summary.command.is_empty() {
         println!("command: {}", summary.command.join(" "));
     }
@@ -188,6 +263,7 @@ fn print_human_summary(summary: &TraceSummary) {
             .map(|code| code.to_string())
             .unwrap_or_else(|| "n/a".to_string())
     );
+    println!("timed out: {}", summary.timed_out);
     println!(
         "final event hash: {}",
         summary

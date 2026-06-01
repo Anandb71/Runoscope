@@ -62,6 +62,7 @@ runs:
         set -euo pipefail
         runoscope verify "$RUNOSCOPE_OUTPUT"
         runoscope summary "$RUNOSCOPE_OUTPUT" --json > "$RUNOSCOPE_OUTPUT.summary.json"
+        runoscope gate "$RUNOSCOPE_OUTPUT"
 
     - name: Render report
       if: ${{ inputs.report == 'true' }}

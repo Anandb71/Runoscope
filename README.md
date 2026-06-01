@@ -8,9 +8,11 @@ Think of it as a HAR file for agent work.
 
 ```powershell
 cargo run -- record -- codex
+cargo run -- record --pty --timeout-seconds 900 -- claude
 cargo run -- guard --mode strict -- claude
 cargo run -- verify .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- summary .runoscope/runs/record-<id>.runo.jsonl --json
+cargo run -- gate .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- report .runoscope/runs/record-<id>.runo.jsonl
 cargo run -- replay .runoscope/runs/record-<id>.runo.jsonl --metadata
 ```
@@ -36,8 +38,11 @@ Runoscope focuses on the artifact: a local-first trace that you can keep in CI, 
 - `diff`: compare two traces by event counts, risk counts, exit code, and changed files.
 - `verify`: validate the hash chain and print a receipt with the final event hash and file hash.
 - `summary`: emit human-readable or JSON trace summaries for CI and dashboards.
+- `gate`: fail CI unless a trace satisfies exit-code, timeout, and risk budgets.
+- `agents`: list known AI-agent CLIs visible on PATH.
 - `mcp-proxy`: wrap an MCP stdio server and audit JSON-RPC messages without changing the server.
 - Agent metadata: first-pass detection for Codex, Claude Code, OpenCode, Aider, Goose, Gemini CLI, Cline, Cursor, MCP servers, and generic commands.
+- PTY mode: optional pseudo-terminal capture for terminal-native agent CLIs.
 - Hash-chained events: every event includes `prev_hash` and `hash`.
 - Secret redaction: common API keys and token assignments are redacted by default.
 
@@ -80,6 +85,7 @@ Planned distribution targets:
 ```powershell
 runoscope record -- codex
 runoscope record --output traces/demo.runo.jsonl -- powershell -NoProfile -Command "Write-Output hello"
+runoscope record --pty --timeout-seconds 900 -- claude
 ```
 
 The default output is:
@@ -87,6 +93,8 @@ The default output is:
 ```text
 .runoscope/runs/record-<uuid>.runo.jsonl
 ```
+
+Use `--pty` when an agent changes behavior if stdout is piped. PTY mode defaults to a 300 second timeout unless you pass `--timeout-seconds`.
 
 ### Guard
 
@@ -139,7 +147,26 @@ runoscope summary .runoscope/runs/record-<uuid>.runo.jsonl
 runoscope summary .runoscope/runs/record-<uuid>.runo.jsonl --json
 ```
 
-The JSON summary includes run id, mode, agent, command, duration, risk counts, changed files, event kind counts, final event hash, and trace file hash.
+The JSON summary includes run id, mode, agent, capture mode, command, duration, timeout status, risk counts, changed files, event kind counts, final event hash, and trace file hash.
+
+### Gate
+
+```powershell
+runoscope gate .runoscope/runs/record-<uuid>.runo.jsonl
+runoscope gate .runoscope/runs/record-<uuid>.runo.jsonl --max-high 0 --max-critical 0
+```
+
+`gate` is designed for CI. By default it requires exit code `0`, no timeout, no high risks, and no critical risks.
+
+### Agents
+
+```powershell
+runoscope agents
+runoscope agents --json
+runoscope agents --versions
+```
+
+`agents` checks PATH for known agent CLIs without invoking them unless `--versions` is passed.
 
 ### Replay
 
@@ -231,7 +258,7 @@ Each line is one JSON event:
 }
 ```
 
-The first event is `trace.header` and includes schema version, command, agent metadata, mode, cwd, repo root, OS, and policy snapshot.
+The first event is `trace.header` and includes schema version, command, agent metadata, capture metadata, mode, cwd, repo root, OS, and policy snapshot.
 
 ## Design Principles
 
@@ -244,7 +271,7 @@ The first event is `trace.header` and includes schema version, command, agent me
 
 ## Roadmap
 
-- Real PTY capture for richer interactive terminal sessions.
+- Deeper PTY stdin forwarding with safe close semantics.
 - Native hook adapters for Codex, Claude Code, OpenCode, Cursor, and Goose.
 - OTLP export using OpenTelemetry GenAI and MCP semantic conventions.
 - Release binaries and package-manager distribution.

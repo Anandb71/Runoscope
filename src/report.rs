@@ -35,6 +35,7 @@ struct Summary {
     high_risk_count: usize,
     critical_risk_count: usize,
     exit_code: Option<i64>,
+    timed_out: bool,
     duration_ms: Option<i64>,
     changed_files: Vec<String>,
     kind_counts: BTreeMap<String, usize>,
@@ -47,6 +48,7 @@ fn summarize(events: &[TraceEvent]) -> Summary {
     let mut high_risk_count = 0;
     let mut critical_risk_count = 0;
     let mut exit_code = None;
+    let mut timed_out = false;
     let mut changed_files = Vec::new();
 
     for event in events {
@@ -64,11 +66,16 @@ fn summarize(events: &[TraceEvent]) -> Summary {
             .count();
         if event.kind == "process.exit" || event.kind == "mcp.proxy.exit" {
             exit_code = event.data.get("code").and_then(Value::as_i64);
+            timed_out |= event
+                .data
+                .get("timed_out")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
         }
-        if event.kind == "git.status.after" {
-            if let Some(status) = event.data.get("status_short").and_then(Value::as_str) {
-                changed_files = git::changed_files_from_status(status);
-            }
+        if event.kind == "git.status.after"
+            && let Some(status) = event.data.get("status_short").and_then(Value::as_str)
+        {
+            changed_files = git::changed_files_from_status(status);
         }
     }
 
@@ -78,6 +85,7 @@ fn summarize(events: &[TraceEvent]) -> Summary {
         high_risk_count,
         critical_risk_count,
         exit_code,
+        timed_out,
         duration_ms: match (events.first(), events.last()) {
             (Some(first), Some(last)) => {
                 Some((last.timestamp - first.timestamp).num_milliseconds())
@@ -107,6 +115,8 @@ fn html(header: &crate::trace::TraceHeader, summary: &Summary, events: &[TraceEv
         .final_hash
         .as_deref()
         .unwrap_or("missing-final-event");
+    let timeout = if summary.timed_out { "yes" } else { "no" };
+    let capture = format!("{:?}", header.capture.mode);
 
     format!(
         r#"<!doctype html>
@@ -154,10 +164,12 @@ ul {{ margin-top:8px; }}
   <section class="grid">
     <div class="metric"><span class="muted">Mode</span><strong>{mode:?}</strong></div>
     <div class="metric"><span class="muted">Agent</span><strong>{agent}</strong></div>
+    <div class="metric"><span class="muted">Capture</span><strong>{capture}</strong></div>
     <div class="metric"><span class="muted">Events</span><strong>{events}</strong></div>
     <div class="metric"><span class="muted">Risks</span><strong class="{risk_class}">{risks}</strong></div>
     <div class="metric"><span class="muted">Critical</span><strong class="{critical_class}">{critical}</strong></div>
     <div class="metric"><span class="muted">Exit</span><strong>{exit}</strong></div>
+    <div class="metric"><span class="muted">Timed Out</span><strong class="{timeout_class}">{timeout}</strong></div>
     <div class="metric"><span class="muted">Duration</span><strong>{duration}</strong></div>
   </section>
   <h2>Receipt</h2>
@@ -196,6 +208,7 @@ riskOnly.addEventListener('change', applyFilters);
         agent = escape(&header.agent.display_name),
         command = escape(&command),
         mode = header.mode,
+        capture = escape(&capture),
         events = summary.event_count,
         risk_class = risk_class,
         risks = summary.risk_count,
@@ -209,6 +222,8 @@ riskOnly.addEventListener('change', applyFilters);
             .exit_code
             .map(|code| code.to_string())
             .unwrap_or_else(|| "n/a".to_string()),
+        timeout = timeout,
+        timeout_class = if summary.timed_out { "bad" } else { "good" },
         duration = escape(&duration),
         final_hash = escape(final_hash),
         changed_files = list(&summary.changed_files),
