@@ -33,7 +33,7 @@ The script:
 - `docs/assets/screenshots/runoscope-showcase-mobile.png`
 - `docs/assets/screenshots/runoscope-report.png`
 - `docs/assets/screenshots/runoscope-report-filtered.png`
-- `docs/assets/videos/runoscope-demo.webm`
+- `docs/assets/videos/runoscope-demo.gif`
 - `docs/assets/transcripts/runoscope-demo.txt`
 
 The generated `.runoscope/media` working directory is ignored by git. The public screenshots, video, and transcript are committed because they are part of the launch surface.

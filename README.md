@@ -10,7 +10,9 @@ Think of it as a HAR file for agent work.
 
 ![Runoscope showcase](docs/assets/screenshots/runoscope-showcase.png)
 
-[Watch the Playwright-recorded demo](docs/assets/videos/runoscope-demo.webm) or open the static showcase at [site/index.html](site/index.html).
+![Runoscope Demo](docs/assets/videos/runoscope-demo.gif)
+
+Open the static showcase at [site/index.html](site/index.html).
 
 ```powershell
 cargo run -- record -- codex
