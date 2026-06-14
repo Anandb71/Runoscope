@@ -1,6 +1,6 @@
 # Media Pipeline
 
-The README images and demo video are generated from real Runoscope output with Playwright.
+The README images and demo GIF are generated from real Runoscope output.
 
 ## Install Media Tooling
 
@@ -25,7 +25,7 @@ The script:
 6. runs the CI gate
 7. creates and verifies a detached receipt
 8. renders the static HTML report
-9. uses Playwright Chromium to capture screenshots and a video
+9. captures screenshots and a video
 
 ## Generated Assets
 
@@ -46,4 +46,4 @@ Open:
 site/index.html
 ```
 
-The page is intentionally static. It can be hosted by GitHub Pages, embedded in release notes, or captured by Playwright without a dev server.
+The page is intentionally static. It can be hosted by GitHub Pages, embedded in release notes, or captured without a dev server.

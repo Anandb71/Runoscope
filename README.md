@@ -278,7 +278,7 @@ See `docs/GITHUB_ACTION.md`.
 | [Security Model](docs/SECURITY_MODEL.md) | What Runoscope proves, what it does not prove, and how to use it safely. |
 | [GitHub Action](docs/GITHUB_ACTION.md) | Composite action setup and artifact contract. |
 | [Demo](docs/DEMO.md) | Local demo commands for trace, report, receipt, PTY, and MCP. |
-| [Media Pipeline](docs/MEDIA.md) | Reproduce the README screenshots and video with Playwright. |
+| [Media Pipeline](docs/MEDIA.md) | Reproduce the README screenshots and GIF. |
 | [Launch Playbook](docs/LAUNCH_PLAYBOOK.md) | Positioning, demo checklist, and release checklist. |
 
 Generate launch assets locally:

@@ -56,7 +56,7 @@ That produces screenshots, video, and a transcript from real CLI output.
 - Attach checksums.
 - Attach a signed Runoscope receipt for release smoke tests.
 - Publish install notes for Cargo, Homebrew, and npm shim.
-- Include the Playwright-recorded demo video in the release notes.
+- Include the demo GIF in the release notes.
 
 ## What Not to Claim
 
