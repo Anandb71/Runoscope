@@ -88,6 +88,30 @@ fn secret_patterns() -> Result<Vec<SecretPattern>> {
             level: RiskLevel::High,
         },
         SecretPattern {
+            regex: Regex::new(r"sk-ant-[A-Za-z0-9_-]{60,}").context("invalid Anthropic API key regex")?,
+            code: "secret.anthropic_key",
+            message: "possible Anthropic API key detected",
+            level: RiskLevel::High,
+        },
+        SecretPattern {
+            regex: Regex::new(r"AIzaSy[A-Za-z0-9_-]{33}").context("invalid Gemini API key regex")?,
+            code: "secret.gemini_key",
+            message: "possible Gemini/Google API key detected",
+            level: RiskLevel::High,
+        },
+        SecretPattern {
+            regex: Regex::new(r"hf_[A-Za-z0-9]{34,}").context("invalid Hugging Face token regex")?,
+            code: "secret.huggingface_token",
+            message: "possible Hugging Face token detected",
+            level: RiskLevel::High,
+        },
+        SecretPattern {
+            regex: Regex::new(r"xox[bpar]-[A-Za-z0-9-]{10,}").context("invalid Slack token regex")?,
+            code: "secret.slack_token",
+            message: "possible Slack token detected",
+            level: RiskLevel::High,
+        },
+        SecretPattern {
             regex: Regex::new(
                 r#"(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*['"]?[A-Za-z0-9_\-./+=]{16,}"#,
             )
@@ -126,6 +150,38 @@ mod tests {
         let scan = scan_and_redact(input, true).expect("scan succeeds");
         assert!(scan.redacted.contains("[REDACTED:secret.openai_style_key]"));
         assert!(!scan.redacted.contains("sk-1234567890123456789012345"));
+        assert_eq!(scan.risks.len(), 1);
+    }
+
+    #[test]
+    fn redacts_anthropic_key() {
+        let input = "key sk-ant-api03-abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef123456789012345";
+        let scan = scan_and_redact(input, true).expect("scan succeeds");
+        assert!(scan.redacted.contains("[REDACTED:secret.anthropic_key]"));
+        assert_eq!(scan.risks.len(), 1);
+    }
+
+    #[test]
+    fn redacts_gemini_key() {
+        let input = "key AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567";
+        let scan = scan_and_redact(input, true).expect("scan succeeds");
+        assert!(scan.redacted.contains("[REDACTED:secret.gemini_key]"));
+        assert_eq!(scan.risks.len(), 1);
+    }
+
+    #[test]
+    fn redacts_huggingface_token() {
+        let input = "hf_abcdefghijklmnopqrstuvwxyz0123456789";
+        let scan = scan_and_redact(input, true).expect("scan succeeds");
+        assert!(scan.redacted.contains("[REDACTED:secret.huggingface_token]"));
+        assert_eq!(scan.risks.len(), 1);
+    }
+
+    #[test]
+    fn redacts_slack_token() {
+        let input = "xoxb-1234567890-abcdef";
+        let scan = scan_and_redact(input, true).expect("scan succeeds");
+        assert!(scan.redacted.contains("[REDACTED:secret.slack_token]"));
         assert_eq!(scan.risks.len(), 1);
     }
 
